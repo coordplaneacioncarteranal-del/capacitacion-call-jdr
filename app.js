@@ -527,17 +527,40 @@ function updateGlobalProgress() {
 // ==========================================================================
 // Rendering
 // ==========================================================================
+function reindexDays() {
+  daysData.forEach((d, idx) => {
+    d.id = idx + 1;
+  });
+  if (state.activeDay > daysData.length) {
+    state.activeDay = daysData.length;
+  }
+  if (state.activeDay < 1) {
+    state.activeDay = 1;
+  }
+}
+
 function renderTimeline() {
+  const subtitleEl = document.querySelector('.brand .subtitle');
+  if (subtitleEl) {
+    subtitleEl.textContent = `Ruta Interactiva de Capacitación — Call Center (${daysData.length} ${daysData.length === 1 ? 'Día' : 'Días'})`;
+  }
+
   const grid = document.getElementById('timelineGrid');
-  grid.innerHTML = daysData.map(day => {
+  const cardsHtml = daysData.map(day => {
     const pct = getDayProgress(day);
     const isActive = day.id === state.activeDay;
     const badgeClass = day.modality === 'Virtual' ? 'badge-virtual' : 'badge-presencial';
+    const delBtn = editMode && daysData.length > 1
+      ? `<span class="day-del-btn" data-del-day="${day.id}" title="Eliminar Día ${day.id}">✕</span>`
+      : '';
     return `
       <button class="day-pill ${isActive ? 'active' : ''}" data-day="${day.id}">
         <div class="day-pill-top">
           <span class="day-num">Día ${day.id}</span>
-          <span class="badge ${badgeClass}">${day.modality}</span>
+          <div style="display:flex; align-items:center; gap:5px;">
+            <span class="badge ${badgeClass}">${day.modality}</span>
+            ${delBtn}
+          </div>
         </div>
         <div class="day-pill-title">${day.shortTitle}</div>
         <div class="day-mini-bar" title="${pct}% completado">
@@ -546,6 +569,12 @@ function renderTimeline() {
       </button>
     `;
   }).join('');
+
+  const addDayBtnHtml = editMode
+    ? `<button type="button" class="day-pill-add" id="addDayBtn"><span style="font-size:1.3rem;">＋</span><span>Agregar Día</span></button>`
+    : '';
+
+  grid.innerHTML = cardsHtml + addDayBtnHtml;
 
   grid.querySelectorAll('.day-pill').forEach(btn => {
     btn.addEventListener('click', () => {
@@ -556,6 +585,57 @@ function renderTimeline() {
       window.scrollTo({ top: 0, behavior: 'smooth' });
     });
   });
+
+  grid.querySelectorAll('[data-del-day]').forEach(del => {
+    del.addEventListener('click', e => {
+      e.stopPropagation();
+      const dayId = Number(del.dataset.delDay);
+      if (daysData.length <= 1) return;
+      if (confirm(`¿Eliminar el Día ${dayId} y todos sus módulos?`)) {
+        daysData = daysData.filter(d => d.id !== dayId);
+        reindexDays();
+        saveContent();
+        saveState();
+        updateGlobalProgress();
+        renderTimeline();
+        renderDayContent();
+      }
+    });
+  });
+
+  const addDayBtn = document.getElementById('addDayBtn');
+  if (addDayBtn) {
+    addDayBtn.addEventListener('click', () => {
+      const nextNum = daysData.length + 1;
+      daysData.push({
+        id: nextNum,
+        shortTitle: `Nuevo Día ${nextNum}`,
+        modality: 'Presencial',
+        heroTitle: `Día ${nextNum}: Título del día (clic para editar)`,
+        heroDesc: 'Describe aquí el objetivo principal y las actividades de esta jornada.',
+        modules: [
+          {
+            id: `d${nextNum}-m-${Date.now()}`,
+            icon: '📌',
+            title: 'Primer Módulo del Día',
+            type: 'Actividad',
+            desc: 'Agrega aquí la descripción del bloque.',
+            checklist: [
+              { id: `d${nextNum}-c-${Date.now()}`, label: 'Actividad inicial' }
+            ],
+            trainerNote: ''
+          }
+        ]
+      });
+      state.activeDay = nextNum;
+      saveContent();
+      saveState();
+      updateGlobalProgress();
+      renderTimeline();
+      renderDayContent();
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+    });
+  }
 }
 
 function renderDayContent() {
@@ -702,17 +782,24 @@ function renderDayContent() {
 
   container.innerHTML = `
     <div class="edit-banner edit-block-only">
-      <span>✏️ <strong>Modo Edición activo:</strong> Haz clic en cualquier título, descripción, ítem o nota para editarlo. Todo se guarda automáticamente.</span>
+      <span>✏️ <strong>Modo Edición activo:</strong> Edita textos haciendo clic, agrega o elimina días arriba, o suma nuevos módulos abajo. Todo se guarda automáticamente.</span>
     </div>
     <div class="day-hero">
       <div>
-        <span class="hero-badge">Día ${day.id} de 6 • Modalidad ${day.modality}</span>
+        <div style="display:flex; align-items:center; flex-wrap:wrap; gap:6px;">
+          <span class="hero-badge">Día ${day.id} de ${daysData.length} • Modalidad ${day.modality}</span>
+          <button type="button" class="btn-modality-toggle edit-only" id="toggleModalityBtn">⇄ Cambiar a ${day.modality === 'Virtual' ? 'Presencial' : 'Virtual'}</button>
+        </div>
         <h2 ${editableAttr} data-edit="heroTitle">${day.heroTitle}</h2>
         <p ${editableAttr} data-edit="heroDesc">${day.heroDesc}</p>
+        <p class="edit-block-only" style="margin-top:8px; font-size:0.8rem; opacity:0.9; align-items:center; gap:6px;">
+          <span>Título corto en pestaña:</span>
+          <strong ${editableAttr} data-edit="shortTitle">${day.shortTitle}</strong>
+        </p>
       </div>
       <div class="day-nav-btns">
         <button class="btn-hero" id="prevDayBtn" ${day.id === 1 ? 'disabled' : ''}>← Anterior</button>
-        <button class="btn-hero" id="nextDayBtn" ${day.id === 6 ? 'disabled' : ''}>Siguiente →</button>
+        <button class="btn-hero" id="nextDayBtn" ${day.id === daysData.length ? 'disabled' : ''}>Siguiente →</button>
       </div>
     </div>
     ${modulesHtml}
@@ -738,7 +825,7 @@ function bindDayInteractions(day) {
     }
   });
   if (nextBtn) nextBtn.addEventListener('click', () => {
-    if (state.activeDay < 6) {
+    if (state.activeDay < daysData.length) {
       state.activeDay++;
       saveState();
       renderTimeline();
@@ -806,6 +893,10 @@ function bindDayInteractions(day) {
         const modIdx = Number(el.dataset.modIdx);
         if (type === 'heroTitle') day.heroTitle = val;
         else if (type === 'heroDesc') day.heroDesc = val;
+        else if (type === 'shortTitle') {
+          day.shortTitle = val || `Día ${day.id}`;
+          renderTimeline();
+        }
         else if (type === 'modTitle') day.modules[modIdx].title = val;
         else if (type === 'modDesc') day.modules[modIdx].desc = val;
         else if (type === 'trainerNote') day.modules[modIdx].trainerNote = val;
@@ -870,6 +961,17 @@ function bindDayInteractions(day) {
       });
     });
 
+    // Toggle modality
+    const modToggleBtn = document.getElementById('toggleModalityBtn');
+    if (modToggleBtn) {
+      modToggleBtn.addEventListener('click', () => {
+        day.modality = day.modality === 'Virtual' ? 'Presencial' : 'Virtual';
+        saveContent();
+        renderTimeline();
+        renderDayContent();
+      });
+    }
+
     // Add module
     const addModBtn = document.getElementById('addModuleBtn');
     if (addModBtn) {
@@ -921,6 +1023,7 @@ function initControls() {
       isTrainer = false;
       sessionStorage.removeItem(AUTH_SESSION_KEY);
       applyAuthUI();
+      renderTimeline();
       renderDayContent();
     } else {
       openModal();
@@ -952,6 +1055,7 @@ function initControls() {
     if (!isTrainer) return;
     editMode = editToggle.checked;
     document.body.classList.toggle('edit-mode', editMode);
+    renderTimeline();
     renderDayContent();
   });
 
