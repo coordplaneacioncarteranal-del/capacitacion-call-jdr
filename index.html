@@ -1,0 +1,165 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Inducción Call Center — Jardines del Renacer</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Plus+Jakarta+Sans:wght@600;700;800&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="styles.css" />
+</head>
+<body>
+  <div class="app-shell">
+    <!-- Top Navigation Bar -->
+    <header class="topbar">
+      <div class="brand">
+        <div class="brand-mark">JR</div>
+        <div>
+          <h1>Jardines del Renacer</h1>
+          <p class="subtitle">Ruta Interactiva de Capacitación — Call Center (6 Días)</p>
+        </div>
+      </div>
+
+      <div class="topbar-controls">
+        <div class="progress-widget" title="Progreso de actividades completadas">
+          <div class="progress-meta">
+            <span>Progreso general</span>
+            <strong id="globalProgressText">0%</strong>
+          </div>
+          <div class="progress-track">
+            <div class="progress-fill" id="globalProgressBar"></div>
+          </div>
+        </div>
+
+        <button class="btn-lock" id="trainerAuthBtn" title="Acceso exclusivo para la formadora">
+          🔒 Acceso Formadora
+        </button>
+
+        <label class="mode-toggle trainer-only" title="Activa la edición de textos, checklists y tarjetas">
+          <input type="checkbox" id="editModeToggle" />
+          <span class="toggle-slider"></span>
+          <span class="toggle-label">✏️ Editar contenido</span>
+        </label>
+
+        <button class="btn-icon trainer-only" id="resetProgressBtn" title="Reiniciar progreso guardado">
+          ↺ Reiniciar avance
+        </button>
+      </div>
+    </header>
+
+    <!-- 6-Day Timeline Stepper -->
+    <nav class="timeline-nav" aria-label="Días de capacitación">
+      <div class="timeline-grid" id="timelineGrid"></div>
+    </nav>
+
+    <!-- Main Workspace -->
+    <div class="workspace">
+      <!-- Dynamic Day Content -->
+      <main class="main-content" id="dayContent" aria-live="polite"></main>
+
+      <!-- Sticky Sidebar: Quick Resources & Tools -->
+      <aside class="sidebar">
+        <div class="side-card">
+          <h3>🔗 Recursos Rápidos</h3>
+          <p class="side-desc">Accesos directos usados durante la inducción.</p>
+          <div class="resource-links">
+            <a class="resource-btn" href="https://sites.google.com/view/jardines-cartera/inicio" target="_blank" rel="noopener">
+              <span class="res-icon">🌐</span>
+              <div>
+                <strong>Site Jardines del Renacer</strong>
+                <small>Tarifas, sedes, glosario y cláusulas</small>
+              </div>
+            </a>
+            <a class="resource-btn" href="https://wordwall.net/es/resource/105125932/ruleta-jardines-del-renacer" target="_blank" rel="noopener">
+              <span class="res-icon">🎡</span>
+              <div>
+                <strong>Ruleta Wordwall</strong>
+                <small>Dinámica de repaso Día 2</small>
+              </div>
+            </a>
+            <a class="resource-btn" href="https://create.kahoot.it/details/actualiza-transforma-y-conecta-2-0/47604274-2041-440f-9f47-d65e6ec96d6d?drawer=" target="_blank" rel="noopener">
+              <span class="res-icon">🏆</span>
+              <div>
+                <strong>Kahoot Evaluativo</strong>
+                <small>Actualiza, Transforma y Conecta 2.0</small>
+              </div>
+            </a>
+          </div>
+        </div>
+
+        <div class="side-card">
+          <h3>🎯 Filtro de Campaña</h3>
+          <p class="side-desc">Resalta el enfoque para el grupo actual.</p>
+          <select id="campaignSelect" class="campaign-select">
+            <option value="todas">Todas las campañas</option>
+            <option value="ventas">Ventas</option>
+            <option value="consolidacion">Consolidación</option>
+            <option value="cartera">Cartera</option>
+            <option value="venta_cruzada">Venta Cruzada</option>
+            <option value="recordacion">Recordación</option>
+            <option value="fidelizacion">Fidelización</option>
+            <option value="retencion">Retención</option>
+          </select>
+          <div id="campaignTip" class="campaign-tip"></div>
+        </div>
+
+        <div class="side-card">
+          <h3>⏱️ Cronómetro Role Play</h3>
+          <p class="side-desc">Controla tiempos de llamadas y dinámicas.</p>
+          <div class="timer-display" id="timerDisplay">05:00</div>
+          <div class="timer-presets">
+            <button class="chip-btn" data-seconds="180">3 min</button>
+            <button class="chip-btn" data-seconds="300">5 min</button>
+            <button class="chip-btn" data-seconds="600">10 min</button>
+          </div>
+          <div class="timer-actions">
+            <button class="btn-primary btn-sm" id="timerStartBtn">Iniciar</button>
+            <button class="btn-outline btn-sm" id="timerResetBtn">Reiniciar</button>
+          </div>
+        </div>
+
+        <div class="side-card trainer-only">
+          <h3>📝 Notas de Brechas (Formadora)</h3>
+          <p class="side-desc">Se guardan automáticamente en este navegador.</p>
+          <textarea id="trainerNotes" rows="5" placeholder="Anota dudas frecuentes, brechas detectadas en Role Play u OJT..."></textarea>
+        </div>
+
+        <div class="side-card trainer-only">
+          <h3>⚙️ Gestión de Contenido</h3>
+          <p class="side-desc">Respalda o restaura tus cambios editados.</p>
+          <div class="admin-actions">
+            <button class="btn-outline btn-sm" id="exportDataBtn">⬇ Exportar copia (JSON)</button>
+            <label class="btn-outline btn-sm" style="cursor:pointer; justify-content:center;">
+              ⬆ Importar copia
+              <input type="file" id="importDataInput" accept=".json" style="display:none;" />
+            </label>
+            <button class="btn-danger-outline btn-sm" id="restoreDefaultsBtn">↺ Restaurar original</button>
+          </div>
+        </div>
+      </aside>
+    </div>
+  </div>
+
+  <!-- Password Modal for Trainer Access -->
+  <div class="modal-backdrop" id="authModal" aria-hidden="true">
+    <div class="modal-card" role="dialog" aria-modal="true" aria-labelledby="authModalTitle">
+      <div class="modal-header">
+        <h3 id="authModalTitle">🔒 Acceso Exclusivo Formadora</h3>
+        <button class="modal-close" id="closeAuthModal" aria-label="Cerrar">✕</button>
+      </div>
+      <p class="modal-desc">Ingresa la contraseña para habilitar el Modo Formadora, notas internas y edición de contenido.</p>
+      <form id="authForm">
+        <input type="password" id="authPasswordInput" class="modal-input" placeholder="Contraseña de formadora" autocomplete="current-password" required />
+        <p class="auth-error" id="authError"></p>
+        <div class="modal-actions">
+          <button type="button" class="btn-outline" id="cancelAuthBtn">Cancelar</button>
+          <button type="submit" class="btn-primary">Desbloquear</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <script src="app.js"></script>
+</body>
+</html>
