@@ -4,8 +4,30 @@
 
 const STORAGE_KEY = 'jdr_capacitacion_state_v1';
 const CONTENT_STORAGE_KEY = 'jdr_capacitacion_content_v2';
+const RESOURCES_STORAGE_KEY = 'jdr_capacitacion_resources_v1';
 const AUTH_SESSION_KEY = 'jdr_trainer_auth_v1';
 const TRAINER_PASSWORD = 'Formacion2026+';
+
+const DEFAULT_QUICK_RESOURCES = [
+  {
+    icon: '🌐',
+    title: 'Site Jardines del Renacer',
+    subtitle: 'Tarifas, sedes, glosario y cláusulas',
+    url: 'https://sites.google.com/view/jardines-cartera/inicio'
+  },
+  {
+    icon: '🎡',
+    title: 'Ruleta Wordwall',
+    subtitle: 'Dinámica de repaso Día 2',
+    url: 'https://wordwall.net/es/resource/105125932/ruleta-jardines-del-renacer'
+  },
+  {
+    icon: '🏆',
+    title: 'Kahoot Evaluativo',
+    subtitle: 'Actualiza, Transforma y Conecta 2.0',
+    url: 'https://create.kahoot.it/details/actualiza-transforma-y-conecta-2-0/47604274-2041-440f-9f47-d65e6ec96d6d?drawer='
+  }
+];
 
 const CAMPAIGN_TIPS = {
   todas: '',
@@ -441,9 +463,75 @@ const DAYS_DATA = [
 // ==========================================================================
 const DEFAULT_DAYS_DATA = JSON.parse(JSON.stringify(DAYS_DATA));
 let daysData = loadContent();
+let quickResources = loadQuickResources();
 let state = loadState();
 let isTrainer = sessionStorage.getItem(AUTH_SESSION_KEY) === 'true';
 let editMode = false;
+
+function loadQuickResources() {
+  try {
+    const raw = localStorage.getItem(RESOURCES_STORAGE_KEY);
+    if (raw) return JSON.parse(raw);
+  } catch (e) { /* ignore */ }
+  return JSON.parse(JSON.stringify(DEFAULT_QUICK_RESOURCES));
+}
+
+function saveQuickResources() {
+  try {
+    localStorage.setItem(RESOURCES_STORAGE_KEY, JSON.stringify(quickResources));
+  } catch (e) { /* ignore */ }
+}
+
+function renderQuickResources() {
+  const list = document.getElementById('quickResourcesList');
+  if (!list) return;
+  list.innerHTML = quickResources.map((res, idx) => `
+    <div class="resource-item-wrap">
+      <a class="resource-btn" href="${res.url}" target="_blank" rel="noopener">
+        <span class="res-icon">${res.icon || '🔗'}</span>
+        <div>
+          <strong>${res.title}</strong>
+          <small>${res.subtitle || ''}</small>
+        </div>
+      </a>
+      <button type="button" class="btn-edit-tiny edit-only" data-edit-res="${idx}" title="Editar enlace">✏️</button>
+      <button type="button" class="btn-del-tiny edit-only" data-del-res="${idx}" title="Eliminar enlace">✕</button>
+    </div>
+  `).join('');
+
+  if (editMode) {
+    list.querySelectorAll('[data-edit-res]').forEach(btn => {
+      btn.addEventListener('click', () => {
+        const idx = Number(btn.dataset.editRes);
+        const r = quickResources[idx];
+        const title = prompt('Nombre del acceso directo:', r.title);
+        if (title === null) return;
+        const url = prompt('URL del enlace (https://...):', r.url);
+        if (url === null) return;
+        const subtitle = prompt('Descripción corta (opcional):', r.subtitle || '');
+        if (subtitle === null) return;
+        const icon = prompt('Ícono / Emoji (opcional):', r.icon || '🔗');
+        r.title = title.trim() || r.title;
+        r.url = url.trim() || r.url;
+        r.subtitle = subtitle.trim();
+        if (icon !== null && icon.trim()) r.icon = icon.trim();
+        saveQuickResources();
+        renderQuickResources();
+      });
+    });
+
+    list.querySelectorAll('[data-del-res]').forEach(btn => {
+      btn.addEventListener('click', () => {
+        const idx = Number(btn.dataset.delRes);
+        if (confirm(`¿Eliminar el acceso directo "${quickResources[idx].title}"?`)) {
+          quickResources.splice(idx, 1);
+          saveQuickResources();
+          renderQuickResources();
+        }
+      });
+    });
+  }
+}
 
 function loadContent() {
   try {
@@ -664,14 +752,20 @@ function renderDayContent() {
     }
 
     // Links
-    if (mod.links) {
+    if ((mod.links && mod.links.length) || editMode) {
+      const links = mod.links || [];
       bodyHtml += `
         <div class="btn-row">
-          ${mod.links.map(l => `
-            <a class="${l.primary ? 'btn-primary' : 'btn-outline'}" href="${l.url}" target="_blank" rel="noopener">
-              ${l.label} ↗
-            </a>
+          ${links.map((l, lIdx) => `
+            <span class="link-pill-wrap">
+              <a class="${l.primary ? 'btn-primary' : 'btn-outline'}" href="${l.url}" target="_blank" rel="noopener">
+                ${l.label} ↗
+              </a>
+              <button type="button" class="btn-edit-tiny edit-only" data-edit-mod-link="${modIdx}:${lIdx}" title="Editar enlace">✏️</button>
+              <button type="button" class="btn-del-tiny edit-only" data-del-mod-link="${modIdx}:${lIdx}" title="Eliminar enlace">✕</button>
+            </span>
           `).join('')}
+          <button type="button" class="btn-outline btn-sm edit-only" data-add-mod-link="${modIdx}">+ Agregar enlace</button>
         </div>
       `;
     }
@@ -961,6 +1055,47 @@ function bindDayInteractions(day) {
       });
     });
 
+    // Edit / Delete / Add module links
+    document.querySelectorAll('[data-edit-mod-link]').forEach(btn => {
+      btn.addEventListener('click', () => {
+        const [modIdx, lIdx] = btn.dataset.editModLink.split(':').map(Number);
+        const link = day.modules[modIdx].links[lIdx];
+        const label = prompt('Texto del botón:', link.label);
+        if (label === null) return;
+        const url = prompt('URL del enlace (https://...):', link.url);
+        if (url === null) return;
+        link.label = label.trim() || link.label;
+        link.url = url.trim() || link.url;
+        saveContent();
+        renderDayContent();
+      });
+    });
+
+    document.querySelectorAll('[data-del-mod-link]').forEach(btn => {
+      btn.addEventListener('click', () => {
+        const [modIdx, lIdx] = btn.dataset.delModLink.split(':').map(Number);
+        if (confirm(`¿Eliminar el enlace "${day.modules[modIdx].links[lIdx].label}"?`)) {
+          day.modules[modIdx].links.splice(lIdx, 1);
+          saveContent();
+          renderDayContent();
+        }
+      });
+    });
+
+    document.querySelectorAll('[data-add-mod-link]').forEach(btn => {
+      btn.addEventListener('click', () => {
+        const modIdx = Number(btn.dataset.addModLink);
+        const label = prompt('Nombre del botón / enlace:');
+        if (!label || !label.trim()) return;
+        const url = prompt('URL del enlace (https://...):', 'https://');
+        if (!url || !url.trim()) return;
+        if (!day.modules[modIdx].links) day.modules[modIdx].links = [];
+        day.modules[modIdx].links.push({ label: label.trim(), url: url.trim(), primary: false });
+        saveContent();
+        renderDayContent();
+      });
+    });
+
     // Toggle modality
     const modToggleBtn = document.getElementById('toggleModalityBtn');
     if (modToggleBtn) {
@@ -1023,6 +1158,7 @@ function initControls() {
       isTrainer = false;
       sessionStorage.removeItem(AUTH_SESSION_KEY);
       applyAuthUI();
+      renderQuickResources();
       renderTimeline();
       renderDayContent();
     } else {
@@ -1055,9 +1191,31 @@ function initControls() {
     if (!isTrainer) return;
     editMode = editToggle.checked;
     document.body.classList.toggle('edit-mode', editMode);
+    renderQuickResources();
     renderTimeline();
     renderDayContent();
   });
+
+  // Add Quick Resource
+  const addQuickResBtn = document.getElementById('addQuickResourceBtn');
+  if (addQuickResBtn) {
+    addQuickResBtn.addEventListener('click', () => {
+      const title = prompt('Nombre del nuevo acceso directo:');
+      if (!title || !title.trim()) return;
+      const url = prompt('URL del enlace (https://...):', 'https://');
+      if (!url || !url.trim()) return;
+      const subtitle = prompt('Descripción corta (opcional):', '') || '';
+      const icon = prompt('Ícono / Emoji (opcional):', '🔗') || '🔗';
+      quickResources.push({
+        icon: icon.trim() || '🔗',
+        title: title.trim(),
+        subtitle: subtitle.trim(),
+        url: url.trim()
+      });
+      saveQuickResources();
+      renderQuickResources();
+    });
+  }
 
   // Reset Progress
   document.getElementById('resetProgressBtn').addEventListener('click', () => {
@@ -1072,7 +1230,8 @@ function initControls() {
 
   // Export JSON
   document.getElementById('exportDataBtn').addEventListener('click', () => {
-    const blob = new Blob([JSON.stringify(daysData, null, 2)], { type: 'application/json' });
+    const payload = { daysData, quickResources };
+    const blob = new Blob([JSON.stringify(payload, null, 2)], { type: 'application/json' });
     const url = URL.createObjectURL(blob);
     const a = document.createElement('a');
     a.href = url;
@@ -1092,13 +1251,23 @@ function initControls() {
         if (Array.isArray(parsed) && parsed.length) {
           daysData = parsed;
           saveContent();
-          updateGlobalProgress();
-          renderTimeline();
-          renderDayContent();
-          alert('Contenido importado correctamente.');
+        } else if (parsed && Array.isArray(parsed.daysData) && parsed.daysData.length) {
+          daysData = parsed.daysData;
+          saveContent();
+          if (Array.isArray(parsed.quickResources)) {
+            quickResources = parsed.quickResources;
+            saveQuickResources();
+          }
         } else {
           alert('El archivo no tiene el formato esperado.');
+          return;
         }
+        reindexDays();
+        updateGlobalProgress();
+        renderQuickResources();
+        renderTimeline();
+        renderDayContent();
+        alert('Contenido importado correctamente.');
       } catch {
         alert('No se pudo leer el archivo JSON.');
       }
@@ -1109,10 +1278,14 @@ function initControls() {
 
   // Restore Defaults
   document.getElementById('restoreDefaultsBtn').addEventListener('click', () => {
-    if (confirm('¿Restaurar todo el contenido al brief original? Se perderán las ediciones locales.')) {
+    if (confirm('¿Restaurar todo el contenido y enlaces al brief original? Se perderán las ediciones locales.')) {
       daysData = JSON.parse(JSON.stringify(DEFAULT_DAYS_DATA));
+      quickResources = JSON.parse(JSON.stringify(DEFAULT_QUICK_RESOURCES));
       localStorage.removeItem(CONTENT_STORAGE_KEY);
+      localStorage.removeItem(RESOURCES_STORAGE_KEY);
+      reindexDays();
       updateGlobalProgress();
+      renderQuickResources();
       renderTimeline();
       renderDayContent();
     }
@@ -1204,6 +1377,7 @@ function initControls() {
 // ==========================================================================
 applyAuthUI();
 initControls();
+renderQuickResources();
 updateGlobalProgress();
 renderTimeline();
 renderDayContent();

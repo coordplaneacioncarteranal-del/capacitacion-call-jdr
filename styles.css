@@ -1149,6 +1149,39 @@ body.edit-mode [contenteditable="true"]:focus {
   background: #fef3f2;
 }
 
+.btn-edit-tiny {
+  background: var(--accent-soft);
+  border: 1px solid var(--accent);
+  color: #5c4509;
+  font-size: 0.74rem;
+  font-weight: 700;
+  cursor: pointer;
+  padding: 3px 7px;
+  border-radius: 6px;
+}
+
+.btn-edit-tiny:hover {
+  background: var(--accent);
+  color: #fff;
+}
+
+.resource-item-wrap {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.resource-item-wrap .resource-btn {
+  flex: 1;
+  min-width: 0;
+}
+
+.link-pill-wrap {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+}
+
 .add-inline-row {
   margin-top: 10px;
   gap: 8px;
