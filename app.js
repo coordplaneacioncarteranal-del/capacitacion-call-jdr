@@ -794,13 +794,16 @@ function renderDayContent() {
     // Interactive Tabs
     if (mod.tabs) {
       bodyHtml += `
-        <div class="tabs-wrapper" data-module="${mod.id}">
+        <div class="tabs-wrapper" data-module="${mod.id}" data-mod-idx="${modIdx}">
           <div class="tabs-bar">
             ${mod.tabs.map((t, idx) => `
               <button class="tab-btn ${idx === 0 ? 'active' : ''}" data-tab-idx="${idx}">${t.label}</button>
             `).join('')}
           </div>
           <div class="tab-panel">${mod.tabs[0].content}</div>
+          <div class="edit-block-only" style="margin-top:8px;">
+            <button type="button" class="btn-edit-tiny edit-tab-link-btn" data-mod-idx="${modIdx}">✏️ Editar / Agregar enlace de esta pestaña</button>
+          </div>
         </div>
       `;
     }
@@ -967,14 +970,47 @@ function bindDayInteractions(day) {
     const mod = day.modules.find(m => m.id === modId);
     if (!mod || !mod.tabs) return;
     const panel = wrapper.querySelector('.tab-panel');
+    let activeIdx = 0;
+
     wrapper.querySelectorAll('.tab-btn').forEach(btn => {
       btn.addEventListener('click', () => {
-        const idx = Number(btn.dataset.tabIdx);
+        activeIdx = Number(btn.dataset.tabIdx);
         wrapper.querySelectorAll('.tab-btn').forEach(b => b.classList.remove('active'));
         btn.classList.add('active');
-        panel.innerHTML = mod.tabs[idx].content;
+        panel.innerHTML = mod.tabs[activeIdx].content;
       });
     });
+
+    const editTabLinkBtn = wrapper.querySelector('.edit-tab-link-btn');
+    if (editTabLinkBtn) {
+      editTabLinkBtn.addEventListener('click', () => {
+        const tab = mod.tabs[activeIdx];
+        const temp = document.createElement('div');
+        temp.innerHTML = tab.content;
+        const existingLink = temp.querySelector('a');
+        const currentLabel = existingLink ? existingLink.textContent.replace(/\s*↗\s*$/, '').trim() : `📄 Abrir Script ${tab.label}`;
+        const currentUrl = existingLink ? existingLink.getAttribute('href') : 'https://';
+
+        const newLabel = prompt(`Texto del botón para "${tab.label}":`, currentLabel);
+        if (newLabel === null) return;
+        const newUrl = prompt(`URL del enlace para "${tab.label}" (https://...):`, currentUrl);
+        if (newUrl === null) return;
+
+        if (existingLink) {
+          existingLink.setAttribute('href', newUrl.trim() || currentUrl);
+          existingLink.textContent = `${newLabel.trim() || currentLabel} ↗`;
+        } else if (newUrl.trim()) {
+          const row = document.createElement('div');
+          row.className = 'btn-row';
+          row.innerHTML = `<a class="btn-primary btn-sm" href="${newUrl.trim()}" target="_blank" rel="noopener">${newLabel.trim() || currentLabel} ↗</a>`;
+          temp.appendChild(row);
+        }
+
+        tab.content = temp.innerHTML;
+        panel.innerHTML = tab.content;
+        saveContent();
+      });
+    }
   });
 
   // Inline Editing Saves
